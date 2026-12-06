@@ -35,7 +35,7 @@ export function WelcomeScreen() {
           </div>
           <span className="font-semibold tracking-tight text-base">MindTrace</span>
         </div>
-        <span className="text-xs text-[#575753] font-mono">LOCAL-FIRST ACADEMIC WORKSPACE</span>
+        <span className="text-xs text-[#575753] font-mono">Your local academic workspace!</span>
       </header>
 
       <main className="max-w-3xl mx-auto w-full my-10 space-y-10">

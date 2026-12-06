@@ -1,4 +1,6 @@
 import { AIProviderType } from '@/types/mindtrace';
+import { lookup } from 'node:dns/promises';
+import { isIP } from 'node:net';
 
 export interface ProviderCallOptions {
   provider: AIProviderType;
@@ -19,11 +21,75 @@ const ALLOWED_PROVIDER_HOSTS: Record<'gemini' | 'openai', string> = {
  * Validates provider endpoint to prevent SSRF attacks.
  * Never logs or exposes the API key.
  */
-export function resolveSafeEndpoint(
+function isPrivateAddress(address: string): boolean {
+  if (isIP(address) === 4) {
+    const parts = address.split('.').map(Number);
+    const [a, b] = parts;
+    return (
+      a === 0 ||
+      a === 10 ||
+      a === 127 ||
+      (a === 169 && b === 254) ||
+      (a === 172 && b >= 16 && b <= 31) ||
+      (a === 192 && b === 168) ||
+      (a === 100 && b >= 64 && b <= 127) ||
+      (a === 192 && b === 0) ||
+      (a === 198 && (b === 18 || b === 19)) ||
+      (a >= 224)
+    );
+  }
+
+  const normalized = address.toLowerCase();
+  return (
+    normalized === '::' ||
+    normalized === '::1' ||
+    normalized.startsWith('fc') ||
+    normalized.startsWith('fd') ||
+    normalized.startsWith('fe8') ||
+    normalized.startsWith('fe9') ||
+    normalized.startsWith('fea') ||
+    normalized.startsWith('feb') ||
+    normalized.startsWith('::ffff:127.') ||
+    normalized.startsWith('::ffff:10.') ||
+    normalized.startsWith('::ffff:192.168.')
+  );
+}
+
+async function assertPublicHostname(hostname: string): Promise<void> {
+  const host = hostname.toLowerCase();
+  if (
+    host === 'localhost' ||
+    host === '0.0.0.0' ||
+    host === '::1' ||
+    host.endsWith('.localhost') ||
+    host.endsWith('.local')
+  ) {
+    throw new Error('Private or local network endpoints are blocked for security.');
+  }
+
+  if (isIP(host)) {
+    if (isPrivateAddress(host)) {
+      throw new Error('Private or local network endpoints are blocked for security.');
+    }
+    return;
+  }
+
+  let addresses;
+  try {
+    addresses = await lookup(host, { all: true, verbatim: true });
+  } catch {
+    throw new Error('Custom provider hostname could not be resolved.');
+  }
+  if (!addresses.length || addresses.some(({ address }) => isPrivateAddress(address))) {
+    throw new Error('Private or local network endpoints are blocked for security.');
+  }
+}
+
+export async function resolveSafeEndpoint(
   provider: AIProviderType,
   modelId: string,
   customBaseUrl?: string
-): string {
+): Promise<string> {
   const cleanModel = modelId.trim();
   if (!/^[a-zA-Z0-9._:-]+$/.test(cleanModel)) {
     throw new Error('Invalid model identifier format.');
@@ -51,21 +117,10 @@ export function resolveSafeEndpoint(
   if (parsed.protocol !== 'https:') {
     throw new Error('Custom provider base URL must use HTTPS.');
   }
-
-  // Block private/loopback IP ranges to prevent SSRF
-  const host = parsed.hostname.toLowerCase();
-  if (
-    host === 'localhost' ||
-    host === '127.0.0.1' ||
-    host === '0.0.0.0' ||
-    host.startsWith('10.') ||
-    host.startsWith('192.168.') ||
-    host.startsWith('169.254.') ||
-    /^172\.(1[6-9]|2\d|3[0-1])\./.test(host) ||
-    host.endsWith('.local')
-  ) {
-    throw new Error('Private or local network endpoints are blocked for security.');
+  if (parsed.username || parsed.password) {
+    throw new Error('Custom provider URL must not contain credentials.');
   }
+  await assertPublicHostname(parsed.hostname);
 
   const normalizedBase = customBaseUrl.replace(/\/+$/, '');
   return `${normalizedBase}/chat/completions`;
@@ -89,7 +144,7 @@ function normalizeProviderError(status: number, provider: AIProviderType): Error
 
 export async function generateProviderText(options: ProviderCallOptions): Promise<string> {
   const { provider, apiKey, modelId, customBaseUrl, systemPrompt, userPrompt, jsonMode } = options;
-  const endpoint = resolveSafeEndpoint(provider, modelId, customBaseUrl);
+  const endpoint = await resolveSafeEndpoint(provider, modelId, customBaseUrl);
 
   const controller = new AbortController();
   const timeout = setTimeout(() => controller.abort(), 45000);
@@ -140,6 +195,7 @@ export async function generateProviderText(options: ProviderCallOptions): Promis
         Authorization: `Bearer ${apiKey}`,
       },
       signal: controller.signal,
+      redirect: 'manual',
       body: JSON.stringify({
         model: modelId,
         temperature: 0.2,

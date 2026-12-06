@@ -60,8 +60,10 @@ export const AIActionRequestSchema = z.object({
     'knowledge_map',
   ]),
   provider: z.enum(['gemini', 'openai', 'custom']),
-  apiKey: z.string().min(8, 'API key is required'),
-  modelId: z.string().min(1, 'Model ID is required'),
-  customBaseUrl: z.string().optional(),
-  payload: z.record(z.unknown()),
+  apiKey: z.string().min(8, 'API key is required').max(512, 'API key is too long'),
+  modelId: z.string().min(1, 'Model ID is required').max(128, 'Model ID is too long'),
+  customBaseUrl: z.string().max(2048, 'Custom provider URL is too long').optional(),
+  payload: z
+    .record(z.string(), z.unknown())
+    .refine((payload) => Object.keys(payload).length <= 20),
 });

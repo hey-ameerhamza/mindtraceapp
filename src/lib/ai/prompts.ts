@@ -70,7 +70,9 @@ ${boundedContext}
 </STUDY_MATERIAL>
 
 Recent Session Context:
+<RECENT_SESSION_CONTEXT>
 ${formattedHistory || 'None'}
+</RECENT_SESSION_CONTEXT>
 
 <STUDENT_INPUT>
 ${userQuestion}

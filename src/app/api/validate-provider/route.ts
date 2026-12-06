@@ -4,9 +4,9 @@ import { generateProviderText } from '@/lib/ai/providers';
 
 const ValidateSchema = z.object({
   provider: z.enum(['gemini', 'openai', 'custom']),
-  apiKey: z.string().min(8),
-  modelId: z.string().min(1),
-  customBaseUrl: z.string().optional(),
+  apiKey: z.string().min(8).max(512),
+  modelId: z.string().min(1).max(128),
+  customBaseUrl: z.string().max(2048).optional(),
 });
 
 export async function POST(req: NextRequest) {

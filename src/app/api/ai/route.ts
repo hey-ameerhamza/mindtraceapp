@@ -11,6 +11,13 @@ import { generateProviderText, generateStructuredJSON } from '@/lib/ai/providers
 
 export async function POST(req: NextRequest) {
   try {
+    const contentLength = Number(req.headers.get('content-length') || 0);
+    if (contentLength > 100_000) {
+      return NextResponse.json(
+        { ok: false, error: 'AI request payload is too large.' },
+        { status: 413 }
+      );
+    }
     const rawBody = await req.json();
     const parsed = AIActionRequestSchema.safeParse(rawBody);
 
@@ -68,6 +75,11 @@ export async function POST(req: NextRequest) {
       const question = String(payload.question || '').slice(0, 2000);
       const history = Array.isArray(payload.history)
         ? (payload.history as { role: string; content: string }[])
+            .slice(-6)
+            .map((message) => ({
+              role: String(message.role).slice(0, 20),
+              content: String(message.content).slice(0, 2000),
+            }))
         : [];
       if (!question) throw new Error('Question is required.');
 

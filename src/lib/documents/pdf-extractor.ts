@@ -20,7 +20,10 @@ export async function extractPdfPages(file: File): Promise<{
 
   // Dynamic import ensures PDF.js only loads on the client
   const pdfjsLib = await import('pdfjs-dist');
-  pdfjsLib.GlobalWorkerOptions.workerSrc = `https://cdnjs.cloudflare.com/ajax/libs/pdf.js/${pdfjsLib.version}/pdf.worker.min.mjs`;
+  pdfjsLib.GlobalWorkerOptions.workerSrc = new URL(
+    'pdfjs-dist/build/pdf.worker.min.mjs',
+    import.meta.url
+  ).toString();
 
   const arrayBuffer = await file.arrayBuffer();
   let pdf;

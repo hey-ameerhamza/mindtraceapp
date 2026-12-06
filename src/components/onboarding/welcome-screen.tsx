@@ -69,7 +69,7 @@ export function WelcomeScreen() {
                 type="text"
                 value={username}
                 onChange={(e) => setUsername(e.target.value)}
-                placeholder="e.g., ada_lovelace"
+                placeholder="e.g., ameerhamza"
                 className="w-full px-3 py-2 text-sm bg-[#fafaf9] border border-[#e2e2df] rounded-lg focus:outline-none focus:border-[#1c1c1a] transition-colors"
                 required
               />
@@ -87,7 +87,7 @@ export function WelcomeScreen() {
                 type="text"
                 value={displayName}
                 onChange={(e) => setDisplayName(e.target.value)}
-                placeholder="e.g., Ada Lovelace"
+                placeholder="e.g., Ameer Hamza"
                 className="w-full px-3 py-2 text-sm bg-[#fafaf9] border border-[#e2e2df] rounded-lg focus:outline-none focus:border-[#1c1c1a] transition-colors"
                 required
               />
